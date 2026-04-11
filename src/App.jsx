@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const PRESET_TAGS = ["🍕 Їжа","🚗 Транспорт","🏠 Житло","💊 Здоров'я","👗 Одяг","🎬 Розваги","📚 Освіта","✈️ Подорожі","💼 Робота","🛒 Продукти"];
@@ -53,28 +53,28 @@ function makeSupabase(url, key) {
 function Tag({label, customTags, onRemove}) {
   const c = getTagColor(label, customTags);
   return (
-    <span style={{fontSize:10,padding:"2px 8px",borderRadius:20,border:`1px solid ${c}55`,background:`${c}22`,color:c,fontWeight:600,letterSpacing:.3,display:"inline-flex",alignItems:"center",gap:4}}>
+      <span style={{fontSize:10,padding:"2px 8px",borderRadius:20,border:`1px solid ${c}55`,background:`${c}22`,color:c,fontWeight:600,letterSpacing:.3,display:"inline-flex",alignItems:"center",gap:4}}>
       {label}
-      {onRemove && <span onClick={onRemove} style={{cursor:"pointer",opacity:.7,lineHeight:1}}>×</span>}
+        {onRemove && <span onClick={onRemove} style={{cursor:"pointer",opacity:.7,lineHeight:1}}>×</span>}
     </span>
   );
 }
 
 function Field({label, children}) {
   return (
-    <div style={{marginBottom:18}}>
-      <label style={{display:"block",fontSize:10,letterSpacing:2,color:"#555",marginBottom:7,fontWeight:700}}>{label}</label>
-      {children}
-    </div>
+      <div style={{marginBottom:18}}>
+        <label style={{display:"block",fontSize:10,letterSpacing:2,color:"#555",marginBottom:7,fontWeight:700}}>{label}</label>
+        {children}
+      </div>
   );
 }
 
 function Section({title, children}) {
   return (
-    <div style={{marginBottom:26}}>
-      <div style={{fontSize:10,letterSpacing:3,color:"#444",fontWeight:700,marginBottom:12,paddingBottom:8,borderBottom:"1px solid #1a1a1a"}}>{title}</div>
-      {children}
-    </div>
+      <div style={{marginBottom:26}}>
+        <div style={{fontSize:10,letterSpacing:3,color:"#444",fontWeight:700,marginBottom:12,paddingBottom:8,borderBottom:"1px solid #1a1a1a"}}>{title}</div>
+        {children}
+      </div>
   );
 }
 
@@ -111,13 +111,13 @@ export default function App() {
   // ── Persist ──────────────────────────────────────────────────────────────────
   useEffect(() => { localStorage.setItem(LS_EXP, JSON.stringify(expenses)); }, [expenses]);
   useEffect(() => { localStorage.setItem(LS_TAGS, JSON.stringify(customTags)); }, [customTags]);
-  useEffect(() => { if(client) syncDown(); }, [client]);
+  useEffect(() => { if(client) syncDown(); }, [client, syncDown]);
 
   // ── Toast ─────────────────────────────────────────────────────────────────────
   function showToast(msg, type="ok") { setToast({msg,type}); setTimeout(()=>setToast(null),2800); }
 
   // ── Supabase ──────────────────────────────────────────────────────────────────
-  async function syncDown() {
+  const syncDown = useCallback(async () => {
     if(!client) return;
     setSyncSt("syncing");
     try {
@@ -126,7 +126,7 @@ export default function App() {
       setCustomTags(tagRows.map(r=>({id:r.id,label:r.label,color:r.color})));
       setSyncSt("ok"); setSyncErr("");
     } catch(e) { setSyncSt("error"); setSyncErr(e.message); }
-  }
+  }, [client]);
 
   // ── Custom tags CRUD ──────────────────────────────────────────────────────────
   async function addCustomTag() {
@@ -235,10 +235,10 @@ export default function App() {
 
   // ── Derived data ──────────────────────────────────────────────────────────────
   const filtered = useMemo(()=>expenses
-    .filter(e=>filterTag==="all"||e.tags.includes(filterTag))
-    .filter(e=>e.description.toLowerCase().includes(search.toLowerCase()))
-    .sort((a,b)=>new Date(b.date)-new Date(a.date))
-  ,[expenses,filterTag,search]);
+          .filter(e=>filterTag==="all"||e.tags.includes(filterTag))
+          .filter(e=>e.description.toLowerCase().includes(search.toLowerCase()))
+          .sort((a,b)=>new Date(b.date)-new Date(a.date))
+      ,[expenses,filterTag,search]);
 
   const totalAll      = expenses.reduce((s,e)=>s+e.amount,0);
   const totalFiltered = filtered.reduce((s,e)=>s+e.amount,0);
@@ -271,325 +271,325 @@ export default function App() {
 
   // ── Render ────────────────────────────────────────────────────────────────────
   return (
-    <div style={S.root}>
-      <style>{css}</style>
+      <div style={S.root}>
+        <style>{css}</style>
 
-      {/* Header */}
-      <div style={S.header}>
-        <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <div style={S.mark}>₴</div>
-          <span style={S.logoTxt}>ТРЕКЕР</span>
-        </div>
-        <div style={{textAlign:"right"}}>
-          <div style={S.bigAmt}>{totalAll.toLocaleString("uk-UA")} ₴</div>
-          <div style={{display:"flex",alignItems:"center",gap:5,justifyContent:"flex-end",marginTop:4}}>
-            <div style={{width:6,height:6,borderRadius:"50%",background:dotColor,flexShrink:0,...(syncSt==="syncing"?{animation:"spin 1s linear infinite"}:{})}}/>
-            <span style={{fontSize:10,color:"#444",letterSpacing:.5}}>{dotLabel}</span>
-            {syncSt==="ok"&&<button onClick={syncDown} style={{fontSize:10,color:"#4ECDC4",cursor:"pointer",marginLeft:2}}>↻</button>}
+        {/* Header */}
+        <div style={S.header}>
+          <div style={{display:"flex",alignItems:"center",gap:10}}>
+            <div style={S.mark}>₴</div>
+            <span style={S.logoTxt}>ТРЕКЕР</span>
           </div>
-        </div>
-      </div>
-
-      {/* Nav */}
-      <div style={S.nav}>
-        {[["list","Витрати"],["add","＋ Додати"],["report","Звіт"],["settings","⚙"]].map(([v,l])=>(
-          <button key={v} onClick={()=>goTo(v)} style={{...S.nb,...(view===v?S.nba:{})}}>{l}</button>
-        ))}
-      </div>
-
-      {syncSt==="error"&&(
-        <div style={S.errBar}>⚠ {syncErr.slice(0,90)} — <button onClick={()=>setView("settings")} style={{color:"#E8FF3D",textDecoration:"underline",cursor:"pointer",fontSize:11}}>Налаштування</button></div>
-      )}
-
-      <div style={S.content}>
-
-        {/* ════ LIST ════ */}
-        {view==="list"&&(
-          <div style={{animation:"fadeIn .2s"}}>
-            <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap"}}>
-              <input placeholder="🔍 Пошук..." value={search} onChange={e=>setSearch(e.target.value)} style={{...S.inp,flex:1,minWidth:130}}/>
-              <select value={filterTag} onChange={e=>setFilterTag(e.target.value)} style={S.sel}>
-                <option value="all">Всі теги</option>
-                {allUsedTags.map(t=><option key={t} value={t}>{t}</option>)}
-              </select>
-              <button onClick={exportCSV} className="act" style={S.csvBtn}>↓ CSV</button>
+          <div style={{textAlign:"right"}}>
+            <div style={S.bigAmt}>{totalAll.toLocaleString("uk-UA")} ₴</div>
+            <div style={{display:"flex",alignItems:"center",gap:5,justifyContent:"flex-end",marginTop:4}}>
+              <div style={{width:6,height:6,borderRadius:"50%",background:dotColor,flexShrink:0,...(syncSt==="syncing"?{animation:"spin 1s linear infinite"}:{})}}/>
+              <span style={{fontSize:10,color:"#444",letterSpacing:.5}}>{dotLabel}</span>
+              {syncSt==="ok"&&<button onClick={syncDown} style={{fontSize:10,color:"#4ECDC4",cursor:"pointer",marginLeft:2}}>↻</button>}
             </div>
-
-            {filtered.length===0
-              ? <div style={S.empty}>Витрат не знайдено</div>
-              : <>
-                  <div style={{fontSize:11,color:"#444",letterSpacing:1,marginBottom:12}}>{filtered.length} записів · {totalFiltered.toLocaleString("uk-UA")} ₴</div>
-                  {filtered.map(e=>(
-                    <div key={e.id} className="erow" style={S.row}>
-                      <div style={{flex:1,minWidth:0}}>
-                        <div style={{fontSize:14,fontWeight:600,marginBottom:5,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{e.description}</div>
-                        <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:5}}>
-                          <span style={{fontSize:11,color:"#444",fontFamily:"'JetBrains Mono',monospace"}}>{fmtDate(e.date)}</span>
-                          {e.tags.map(t=><Tag key={t} label={t} customTags={customTags}/>)}
-                        </div>
-                      </div>
-                      <div style={{textAlign:"right",flexShrink:0}}>
-                        <div style={{fontSize:15,fontWeight:700,fontFamily:"'JetBrains Mono',monospace",color:"#E8FF3D",marginBottom:5}}>{e.amount.toLocaleString("uk-UA")} {e.currency}</div>
-                        <div style={{display:"flex",gap:4,justifyContent:"flex-end"}}>
-                          <button onClick={()=>{setForm({...e,amount:String(e.amount)});setEditId(e.id);setView("add");}} className="act" style={{fontSize:13,opacity:.5}}>✏️</button>
-                          <button onClick={()=>deleteExpense(e.id)} className="act" style={{fontSize:13,opacity:.5}}>🗑</button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </>
-            }
           </div>
+        </div>
+
+        {/* Nav */}
+        <div style={S.nav}>
+          {[["list","Витрати"],["add","＋ Додати"],["report","Звіт"],["settings","⚙"]].map(([v,l])=>(
+              <button key={v} onClick={()=>goTo(v)} style={{...S.nb,...(view===v?S.nba:{})}}>{l}</button>
+          ))}
+        </div>
+
+        {syncSt==="error"&&(
+            <div style={S.errBar}>⚠ {syncErr.slice(0,90)} — <button onClick={()=>setView("settings")} style={{color:"#E8FF3D",textDecoration:"underline",cursor:"pointer",fontSize:11}}>Налаштування</button></div>
         )}
 
-        {/* ════ ADD / EDIT ════ */}
-        {view==="add"&&(
-          <div style={{animation:"slideIn .25s ease",maxWidth:520}}>
-            <div style={{fontSize:20,fontWeight:800,letterSpacing:1,marginBottom:24,color:"#E8FF3D"}}>{editId!==null?"Редагування":"Нова витрата"}</div>
+        <div style={S.content}>
 
-            <Field label="Сума">
-              <div style={{display:"flex",gap:8}}>
-                <select value={form.currency} onChange={e=>setForm(f=>({...f,currency:e.target.value}))} style={{...S.inp,width:58,color:"#E8FF3D",fontWeight:700,fontFamily:"'JetBrains Mono',monospace",fontSize:16}}>
-                  {CURRENCIES.map(c=><option key={c}>{c}</option>)}
-                </select>
-                <input type="number" placeholder="0.00" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} style={{...S.inp,flex:1,color:"#E8FF3D",fontSize:22,fontWeight:700,fontFamily:"'JetBrains Mono',monospace"}}/>
-              </div>
-            </Field>
-
-            <Field label="Опис">
-              <input placeholder="На що витратили?" value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} style={S.inp}/>
-            </Field>
-
-            <Field label="Дата">
-              <input type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))} style={S.inp}/>
-            </Field>
-
-            <Field label="Теги">
-              {/* All tags (presets + custom) as toggleable pills */}
-              <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>
-                {allFormTags.map(label=>{
-                  const c = getTagColor(label, customTags);
-                  const active = form.tags.includes(label);
-                  return (
-                    <button key={label} onClick={()=>toggleTag(label)} style={{
-                      padding:"5px 11px",borderRadius:20,border:"1px solid",fontSize:11,
-                      fontFamily:"'Syne',sans-serif",fontWeight:600,cursor:"pointer",transition:"all .15s",
-                      ...(active?{background:c+"33",borderColor:c,color:c}:{background:"#141414",borderColor:"#2a2a2a",color:"#555"})
-                    }}>{label}</button>
-                  );
-                })}
-              </div>
-
-              {/* Create new custom tag inline */}
-              <div style={{display:"flex",gap:8,alignItems:"center"}}>
-                <input
-                  placeholder="Новий тег..."
-                  value={newTagInput}
-                  onChange={e=>setNewTagInput(e.target.value)}
-                  onKeyDown={e=>e.key==="Enter"&&addCustomTag()}
-                  style={{...S.inp,flex:1,fontSize:13}}
-                />
-                <button onClick={addCustomTag} style={S.addTagBtn}>＋ Зберегти</button>
-              </div>
-              <div style={{fontSize:10,color:"#444",marginTop:6,letterSpacing:.3}}>Нові теги зберігаються і доступні у всіх витратах · Керування у ⚙</div>
-
-              {/* Selected tags preview */}
-              {form.tags.length>0&&(
-                <div style={{display:"flex",flexWrap:"wrap",gap:5,marginTop:10}}>
-                  {form.tags.map(t=><Tag key={t} label={t} customTags={customTags} onRemove={()=>toggleTag(t)}/>)}
+          {/* ════ LIST ════ */}
+          {view==="list"&&(
+              <div style={{animation:"fadeIn .2s"}}>
+                <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap"}}>
+                  <input placeholder="🔍 Пошук..." value={search} onChange={e=>setSearch(e.target.value)} style={{...S.inp,flex:1,minWidth:130}}/>
+                  <select value={filterTag} onChange={e=>setFilterTag(e.target.value)} style={S.sel}>
+                    <option value="all">Всі теги</option>
+                    {allUsedTags.map(t=><option key={t} value={t}>{t}</option>)}
+                  </select>
+                  <button onClick={exportCSV} className="act" style={S.csvBtn}>↓ CSV</button>
                 </div>
-              )}
-            </Field>
 
-            <button onClick={saveExpense} style={S.saveBtn}>{editId!==null?"Зберегти зміни":"Додати витрату"}</button>
-            {editId!==null&&(
-              <button onClick={()=>{setEditId(null);setForm(emptyForm());setView("list");}}
-                style={{...S.saveBtn,background:"transparent",border:"1px solid #2a2a2a",color:"#555",marginTop:8}}>
-                Скасувати
-              </button>
-            )}
-          </div>
-        )}
+                {filtered.length===0
+                    ? <div style={S.empty}>Витрат не знайдено</div>
+                    : <>
+                      <div style={{fontSize:11,color:"#444",letterSpacing:1,marginBottom:12}}>{filtered.length} записів · {totalFiltered.toLocaleString("uk-UA")} ₴</div>
+                      {filtered.map(e=>(
+                          <div key={e.id} className="erow" style={S.row}>
+                            <div style={{flex:1,minWidth:0}}>
+                              <div style={{fontSize:14,fontWeight:600,marginBottom:5,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{e.description}</div>
+                              <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:5}}>
+                                <span style={{fontSize:11,color:"#444",fontFamily:"'JetBrains Mono',monospace"}}>{fmtDate(e.date)}</span>
+                                {e.tags.map(t=><Tag key={t} label={t} customTags={customTags}/>)}
+                              </div>
+                            </div>
+                            <div style={{textAlign:"right",flexShrink:0}}>
+                              <div style={{fontSize:15,fontWeight:700,fontFamily:"'JetBrains Mono',monospace",color:"#E8FF3D",marginBottom:5}}>{e.amount.toLocaleString("uk-UA")} {e.currency}</div>
+                              <div style={{display:"flex",gap:4,justifyContent:"flex-end"}}>
+                                <button onClick={()=>{setForm({...e,amount:String(e.amount)});setEditId(e.id);setView("add");}} className="act" style={{fontSize:13,opacity:.5}}>✏️</button>
+                                <button onClick={()=>deleteExpense(e.id)} className="act" style={{fontSize:13,opacity:.5}}>🗑</button>
+                              </div>
+                            </div>
+                          </div>
+                      ))}
+                    </>
+                }
+              </div>
+          )}
 
-        {/* ════ REPORT ════ */}
-        {view==="report"&&(
-          <div style={{animation:"fadeIn .2s"}}>
-            <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:26}}>
-              {[["Всього",totalAll.toLocaleString("uk-UA")+" ₴"],["Записів",expenses.length],["Середня",expenses.length?Math.round(totalAll/expenses.length).toLocaleString("uk-UA")+" ₴":"—"]].map(([l,v])=>(
-                <div key={l} style={{background:"#141414",borderRadius:10,padding:"14px 12px",border:"1px solid #1e1e1e"}}>
-                  <div style={{fontSize:10,color:"#444",letterSpacing:2,marginBottom:5,fontWeight:700}}>{l}</div>
-                  <div style={{fontSize:17,fontWeight:700,fontFamily:"'JetBrains Mono',monospace",color:"#E8FF3D"}}>{v}</div>
-                </div>
-              ))}
-            </div>
+          {/* ════ ADD / EDIT ════ */}
+          {view==="add"&&(
+              <div style={{animation:"slideIn .25s ease",maxWidth:520}}>
+                <div style={{fontSize:20,fontWeight:800,letterSpacing:1,marginBottom:24,color:"#E8FF3D"}}>{editId!==null?"Редагування":"Нова витрата"}</div>
 
-            <Section title="По тегах">
-              {byTag.length===0?<div style={S.empty}>Немає даних</div>:byTag.map(([tag,amt])=>{
-                const pct=Math.round((amt/totalAll)*100);
-                const c=getTagColor(tag,customTags);
-                return (
-                  <div key={tag} style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
-                    <div style={{minWidth:145,display:"flex",alignItems:"center",gap:7}}>
-                      <Tag label={tag} customTags={customTags}/>
-                      <span style={{fontSize:11,color:"#444",fontFamily:"'JetBrains Mono',monospace"}}>{pct}%</span>
-                    </div>
-                    <div style={{flex:1,height:4,background:"#1e1e1e",borderRadius:4,overflow:"hidden"}}>
-                      <div style={{height:"100%",borderRadius:4,width:`${pct}%`,background:c,transition:"width .4s"}}/>
-                    </div>
-                    <span style={{fontSize:12,fontFamily:"'JetBrains Mono',monospace",color:"#888",minWidth:75,textAlign:"right"}}>{amt.toLocaleString("uk-UA")} ₴</span>
+                <Field label="Сума">
+                  <div style={{display:"flex",gap:8}}>
+                    <select value={form.currency} onChange={e=>setForm(f=>({...f,currency:e.target.value}))} style={{...S.inp,width:58,color:"#E8FF3D",fontWeight:700,fontFamily:"'JetBrains Mono',monospace",fontSize:16}}>
+                      {CURRENCIES.map(c=><option key={c}>{c}</option>)}
+                    </select>
+                    <input type="number" placeholder="0.00" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} style={{...S.inp,flex:1,color:"#E8FF3D",fontSize:22,fontWeight:700,fontFamily:"'JetBrains Mono',monospace"}}/>
                   </div>
-                );
-              })}
-            </Section>
+                </Field>
 
-            <Section title="По місяцях">
-              {byMonth.map(([m,amt])=>(
-                <div key={m} style={{display:"flex",justifyContent:"space-between",marginBottom:10}}>
-                  <span style={{fontSize:13,fontFamily:"'JetBrains Mono',monospace",color:"#888"}}>{m}</span>
-                  <span style={{fontSize:13,fontFamily:"'JetBrains Mono',monospace",color:"#f0f0f0"}}>{amt.toLocaleString("uk-UA")} ₴</span>
-                </div>
-              ))}
-            </Section>
+                <Field label="Опис">
+                  <input placeholder="На що витратили?" value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} style={S.inp}/>
+                </Field>
 
-            <button onClick={exportCSV} style={{...S.saveBtn,background:"#141414",border:"1px solid #2a2a2a",color:"#E8FF3D"}}>↓ Експорт CSV</button>
-          </div>
-        )}
+                <Field label="Дата">
+                  <input type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))} style={S.inp}/>
+                </Field>
 
-        {/* ════ SETTINGS ════ */}
-        {view==="settings"&&(
-          <div style={{animation:"fadeIn .2s",maxWidth:500}}>
+                <Field label="Теги">
+                  {/* All tags (presets + custom) as toggleable pills */}
+                  <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>
+                    {allFormTags.map(label=>{
+                      const c = getTagColor(label, customTags);
+                      const active = form.tags.includes(label);
+                      return (
+                          <button key={label} onClick={()=>toggleTag(label)} style={{
+                            padding:"5px 11px",borderRadius:20,border:"1px solid",fontSize:11,
+                            fontFamily:"'Syne',sans-serif",fontWeight:600,cursor:"pointer",transition:"all .15s",
+                            ...(active?{background:c+"33",borderColor:c,color:c}:{background:"#141414",borderColor:"#2a2a2a",color:"#555"})
+                          }}>{label}</button>
+                      );
+                    })}
+                  </div>
 
-            {/* ── Custom Tags Manager ── */}
-            <div style={{fontSize:17,fontWeight:800,letterSpacing:1,marginBottom:18,color:"#E8FF3D"}}>Мої теги</div>
+                  {/* Create new custom tag inline */}
+                  <div style={{display:"flex",gap:8,alignItems:"center"}}>
+                    <input
+                        placeholder="Новий тег..."
+                        value={newTagInput}
+                        onChange={e=>setNewTagInput(e.target.value)}
+                        onKeyDown={e=>e.key==="Enter"&&addCustomTag()}
+                        style={{...S.inp,flex:1,fontSize:13}}
+                    />
+                    <button onClick={addCustomTag} style={S.addTagBtn}>＋ Зберегти</button>
+                  </div>
+                  <div style={{fontSize:10,color:"#444",marginTop:6,letterSpacing:.3}}>Нові теги зберігаються і доступні у всіх витратах · Керування у ⚙</div>
 
-            {customTags.length===0
-              ? <div style={{fontSize:13,color:"#444",marginBottom:20}}>Поки немає власних тегів. Додайте їх у формі витрати.</div>
-              : (
-                <div style={{marginBottom:24}}>
-                  {customTags.map(tag=>(
-                    <div key={tag.id} style={{display:"flex",alignItems:"center",gap:8,padding:"10px 12px",background:"#141414",borderRadius:10,marginBottom:6,border:"1px solid #1e1e1e"}}>
-
-                      {/* Color picker dot */}
-                      <div style={{position:"relative",flexShrink:0}}>
-                        <div style={{width:14,height:14,borderRadius:"50%",background:tag.color,cursor:"pointer",border:"2px solid #333"}}
-                          onClick={()=>{}} title="Колір"/>
-                        <select
-                          value={tag.color}
-                          onChange={e=>changeTagColor(tag.id,e.target.value)}
-                          style={{position:"absolute",inset:0,opacity:0,cursor:"pointer",width:"100%",height:"100%"}}>
-                          {CUSTOM_COLORS.map(c=><option key={c} value={c}>{c}</option>)}
-                        </select>
+                  {/* Selected tags preview */}
+                  {form.tags.length>0&&(
+                      <div style={{display:"flex",flexWrap:"wrap",gap:5,marginTop:10}}>
+                        {form.tags.map(t=><Tag key={t} label={t} customTags={customTags} onRemove={()=>toggleTag(t)}/>)}
                       </div>
+                  )}
+                </Field>
 
-                      {/* Label / inline editor */}
-                      {editingTagId===tag.id
-                        ? (
-                          <input
-                            autoFocus
-                            value={editingTagVal}
-                            onChange={e=>setEditingTagVal(e.target.value)}
-                            onKeyDown={e=>{ if(e.key==="Enter") saveEditTag(tag.id); if(e.key==="Escape"){setEditingTagId(null);} }}
-                            style={{...S.inp,flex:1,fontSize:13,padding:"5px 10px"}}
-                          />
-                        ) : (
-                          <span style={{flex:1,fontSize:13,color:tag.color,fontWeight:600}}>{tag.label}</span>
-                        )
-                      }
+                <button onClick={saveExpense} style={S.saveBtn}>{editId!==null?"Зберегти зміни":"Додати витрату"}</button>
+                {editId!==null&&(
+                    <button onClick={()=>{setEditId(null);setForm(emptyForm());setView("list");}}
+                            style={{...S.saveBtn,background:"transparent",border:"1px solid #2a2a2a",color:"#555",marginTop:8}}>
+                      Скасувати
+                    </button>
+                )}
+              </div>
+          )}
 
-                      {/* Actions */}
-                      {editingTagId===tag.id
-                        ? <>
-                            <button onClick={()=>saveEditTag(tag.id)} style={{...S.iconAction,color:"#4ECDC4"}}>✓</button>
-                            <button onClick={()=>setEditingTagId(null)} style={{...S.iconAction,color:"#666"}}>✕</button>
-                          </>
-                        : <>
-                            <button onClick={()=>startEditTag(tag)} className="act" style={{...S.iconAction,color:"#888"}} title="Перейменувати">✏️</button>
-                            <button onClick={()=>deleteCustomTag(tag.id)} className="act" style={{...S.iconAction,color:"#FF6B6B66"}} title="Видалити">🗑</button>
-                          </>
-                      }
-                    </div>
+          {/* ════ REPORT ════ */}
+          {view==="report"&&(
+              <div style={{animation:"fadeIn .2s"}}>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:26}}>
+                  {[["Всього",totalAll.toLocaleString("uk-UA")+" ₴"],["Записів",expenses.length],["Середня",expenses.length?Math.round(totalAll/expenses.length).toLocaleString("uk-UA")+" ₴":"—"]].map(([l,v])=>(
+                      <div key={l} style={{background:"#141414",borderRadius:10,padding:"14px 12px",border:"1px solid #1e1e1e"}}>
+                        <div style={{fontSize:10,color:"#444",letterSpacing:2,marginBottom:5,fontWeight:700}}>{l}</div>
+                        <div style={{fontSize:17,fontWeight:700,fontFamily:"'JetBrains Mono',monospace",color:"#E8FF3D"}}>{v}</div>
+                      </div>
                   ))}
-                  <div style={{fontSize:10,color:"#444",letterSpacing:.3,marginTop:8}}>Натисніть на кольоровий круг, щоб змінити колір · ✏️ щоб перейменувати</div>
                 </div>
-              )
-            }
 
-            <div style={{height:1,background:"#1a1a1a",marginBottom:24}}/>
+                <Section title="По тегах">
+                  {byTag.length===0?<div style={S.empty}>Немає даних</div>:byTag.map(([tag,amt])=>{
+                    const pct=Math.round((amt/totalAll)*100);
+                    const c=getTagColor(tag,customTags);
+                    return (
+                        <div key={tag} style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
+                          <div style={{minWidth:145,display:"flex",alignItems:"center",gap:7}}>
+                            <Tag label={tag} customTags={customTags}/>
+                            <span style={{fontSize:11,color:"#444",fontFamily:"'JetBrains Mono',monospace"}}>{pct}%</span>
+                          </div>
+                          <div style={{flex:1,height:4,background:"#1e1e1e",borderRadius:4,overflow:"hidden"}}>
+                            <div style={{height:"100%",borderRadius:4,width:`${pct}%`,background:c,transition:"width .4s"}}/>
+                          </div>
+                          <span style={{fontSize:12,fontFamily:"'JetBrains Mono',monospace",color:"#888",minWidth:75,textAlign:"right"}}>{amt.toLocaleString("uk-UA")} ₴</span>
+                        </div>
+                    );
+                  })}
+                </Section>
 
-            {/* ── Supabase ── */}
-            <div style={{fontSize:17,fontWeight:800,letterSpacing:1,marginBottom:6,color:"#E8FF3D"}}>Supabase</div>
-            <p style={{fontSize:13,color:"#555",marginBottom:20,lineHeight:1.7}}>Синхронізація між всіма пристроями. Безкоштовний план достатній.</p>
+                <Section title="По місяцях">
+                  {byMonth.map(([m,amt])=>(
+                      <div key={m} style={{display:"flex",justifyContent:"space-between",marginBottom:10}}>
+                        <span style={{fontSize:13,fontFamily:"'JetBrains Mono',monospace",color:"#888"}}>{m}</span>
+                        <span style={{fontSize:13,fontFamily:"'JetBrains Mono',monospace",color:"#f0f0f0"}}>{amt.toLocaleString("uk-UA")} ₴</span>
+                      </div>
+                  ))}
+                </Section>
 
-            <div style={{background:"#0d1a0d",border:"1px solid #1a3a1a",borderRadius:10,padding:16,marginBottom:20}}>
-              <div style={{fontSize:10,letterSpacing:2,color:"#4ECDC4",fontWeight:700,marginBottom:10}}>ЯК ПІДКЛЮЧИТИ</div>
-              <ol style={{paddingLeft:18,color:"#888",fontSize:12,lineHeight:2.1}}>
-                <li>Зареєструйтесь на <a href="https://supabase.com" target="_blank" rel="noreferrer" style={{color:"#4ECDC4"}}>supabase.com</a></li>
-                <li>Створіть новий проєкт</li>
-                <li>Відкрийте <b style={{color:"#ccc"}}>SQL Editor</b> і виконайте SQL нижче</li>
-                <li>Скопіюйте <b style={{color:"#ccc"}}>Project URL</b> та <b style={{color:"#ccc"}}>anon key</b> з Settings → API</li>
-              </ol>
-              <div style={{marginTop:12,background:"#070f07",borderRadius:8,padding:12,fontFamily:"'JetBrains Mono',monospace",fontSize:11,color:"#96CEB4",lineHeight:1.9,whiteSpace:"pre-wrap"}}>
-{`create table expenses (
-  id text primary key,
-  amount numeric not null,
-  description text,
-  tags text[],
-  date date,
-  currency text default '₴',
-  created_at timestamptz default now()
-);
-alter table expenses enable row level security;
-create policy "public access" on expenses
+                <button onClick={exportCSV} style={{...S.saveBtn,background:"#141414",border:"1px solid #2a2a2a",color:"#E8FF3D"}}>↓ Експорт CSV</button>
+              </div>
+          )}
+
+          {/* ════ SETTINGS ════ */}
+          {view==="settings"&&(
+              <div style={{animation:"fadeIn .2s",maxWidth:500}}>
+
+                {/* ── Custom Tags Manager ── */}
+                <div style={{fontSize:17,fontWeight:800,letterSpacing:1,marginBottom:18,color:"#E8FF3D"}}>Мої теги</div>
+
+                {customTags.length===0
+                    ? <div style={{fontSize:13,color:"#444",marginBottom:20}}>Поки немає власних тегів. Додайте їх у формі витрати.</div>
+                    : (
+                        <div style={{marginBottom:24}}>
+                          {customTags.map(tag=>(
+                              <div key={tag.id} style={{display:"flex",alignItems:"center",gap:8,padding:"10px 12px",background:"#141414",borderRadius:10,marginBottom:6,border:"1px solid #1e1e1e"}}>
+
+                                {/* Color picker dot */}
+                                <div style={{position:"relative",flexShrink:0}}>
+                                  <div style={{width:14,height:14,borderRadius:"50%",background:tag.color,cursor:"pointer",border:"2px solid #333"}}
+                                       onClick={()=>{}} title="Колір"/>
+                                  <select
+                                      value={tag.color}
+                                      onChange={e=>changeTagColor(tag.id,e.target.value)}
+                                      style={{position:"absolute",inset:0,opacity:0,cursor:"pointer",width:"100%",height:"100%"}}>
+                                    {CUSTOM_COLORS.map(c=><option key={c} value={c}>{c}</option>)}
+                                  </select>
+                                </div>
+
+                                {/* Label / inline editor */}
+                                {editingTagId===tag.id
+                                    ? (
+                                        <input
+                                            autoFocus
+                                            value={editingTagVal}
+                                            onChange={e=>setEditingTagVal(e.target.value)}
+                                            onKeyDown={e=>{ if(e.key==="Enter") saveEditTag(tag.id); if(e.key==="Escape"){setEditingTagId(null);} }}
+                                            style={{...S.inp,flex:1,fontSize:13,padding:"5px 10px"}}
+                                        />
+                                    ) : (
+                                        <span style={{flex:1,fontSize:13,color:tag.color,fontWeight:600}}>{tag.label}</span>
+                                    )
+                                }
+
+                                {/* Actions */}
+                                {editingTagId===tag.id
+                                    ? <>
+                                      <button onClick={()=>saveEditTag(tag.id)} style={{...S.iconAction,color:"#4ECDC4"}}>✓</button>
+                                      <button onClick={()=>setEditingTagId(null)} style={{...S.iconAction,color:"#666"}}>✕</button>
+                                    </>
+                                    : <>
+                                      <button onClick={()=>startEditTag(tag)} className="act" style={{...S.iconAction,color:"#888"}} title="Перейменувати">✏️</button>
+                                      <button onClick={()=>deleteCustomTag(tag.id)} className="act" style={{...S.iconAction,color:"#FF6B6B66"}} title="Видалити">🗑</button>
+                                    </>
+                                }
+                              </div>
+                          ))}
+                          <div style={{fontSize:10,color:"#444",letterSpacing:.3,marginTop:8}}>Натисніть на кольоровий круг, щоб змінити колір · ✏️ щоб перейменувати</div>
+                        </div>
+                    )
+                }
+
+                <div style={{height:1,background:"#1a1a1a",marginBottom:24}}/>
+
+                {/* ── Supabase ── */}
+                <div style={{fontSize:17,fontWeight:800,letterSpacing:1,marginBottom:6,color:"#E8FF3D"}}>Supabase</div>
+                <p style={{fontSize:13,color:"#555",marginBottom:20,lineHeight:1.7}}>Синхронізація між всіма пристроями. Безкоштовний план достатній.</p>
+
+                <div style={{background:"#0d1a0d",border:"1px solid #1a3a1a",borderRadius:10,padding:16,marginBottom:20}}>
+                  <div style={{fontSize:10,letterSpacing:2,color:"#4ECDC4",fontWeight:700,marginBottom:10}}>ЯК ПІДКЛЮЧИТИ</div>
+                  <ol style={{paddingLeft:18,color:"#888",fontSize:12,lineHeight:2.1}}>
+                    <li>Зареєструйтесь на <a href="https://supabase.com" target="_blank" rel="noreferrer" style={{color:"#4ECDC4"}}>supabase.com</a></li>
+                    <li>Створіть новий проєкт</li>
+                    <li>Відкрийте <b style={{color:"#ccc"}}>SQL Editor</b> і виконайте SQL нижче</li>
+                    <li>Скопіюйте <b style={{color:"#ccc"}}>Project URL</b> та <b style={{color:"#ccc"}}>anon key</b> з Settings → API</li>
+                  </ol>
+                  <div style={{marginTop:12,background:"#070f07",borderRadius:8,padding:12,fontFamily:"'JetBrains Mono',monospace",fontSize:11,color:"#96CEB4",lineHeight:1.9,whiteSpace:"pre-wrap"}}>
+                    {`create table expenses (
+                                              id text primary key,
+                                              amount numeric not null,
+                                              description text,
+                                              tags text[],
+                                              date date,
+                                              currency text default '₴',
+                                              created_at timestamptz default now()
+                      );
+                    alter table expenses enable row level security;
+                    create policy "public access" on expenses
   for all using (true) with check (true);
 
-create table custom_tags (
-  id text primary key,
-  label text not null,
-  color text default '#C8C8FF',
-  created_at timestamptz default now()
-);
-alter table custom_tags enable row level security;
-create policy "public access" on custom_tags
+                    create table custom_tags (
+                                               id text primary key,
+                                               label text not null,
+                                               color text default '#C8C8FF',
+                                               created_at timestamptz default now()
+                    );
+                    alter table custom_tags enable row level security;
+                    create policy "public access" on custom_tags
   for all using (true) with check (true);`}
+                  </div>
+                </div>
+
+                <Field label="Project URL">
+                  <input placeholder="https://xxxx.supabase.co" value={draft.url} onChange={e=>setDraft(d=>({...d,url:e.target.value}))} style={S.inp}/>
+                </Field>
+                <Field label="Anon Key">
+                  <input type="password" placeholder="eyJhbGciOiJIUzI1NiIs..." value={draft.key} onChange={e=>setDraft(d=>({...d,key:e.target.value}))} style={S.inp}/>
+                </Field>
+
+                <div style={{display:"flex",gap:10,marginTop:4}}>
+                  <button onClick={testConn} style={{...S.saveBtn,background:"#141414",border:"1px solid #2a2a2a",color:"#4ECDC4",flex:1,marginTop:0}}>Перевірити</button>
+                  <button onClick={saveCfg}  style={{...S.saveBtn,flex:1,marginTop:0}}>Зберегти</button>
+                </div>
+
+                {cfg.url&&(
+                    <div style={{marginTop:14,padding:"10px 14px",borderRadius:8,background:"#141414",border:"1px solid #1e1e1e",display:"flex",alignItems:"center",gap:8}}>
+                      <div style={{width:7,height:7,borderRadius:"50%",background:dotColor,flexShrink:0}}/>
+                      <span style={{fontSize:12,color:"#888"}}>{dotLabel}</span>
+                      {syncSt==="ok"&&<button onClick={syncDown} style={{marginLeft:"auto",fontSize:11,color:"#4ECDC4",cursor:"pointer"}}>↻ Синх</button>}
+                    </div>
+                )}
+                {cfg.url&&(
+                    <button onClick={()=>{setCfg({url:"",key:""});setDraft({url:"",key:""});localStorage.removeItem(LS_SB);setSyncSt("idle");showToast("Від'єднано");}}
+                            style={{marginTop:12,fontSize:12,color:"#FF6B6B",opacity:.5,cursor:"pointer",padding:4,display:"block"}}>
+                      Від'єднати Supabase
+                    </button>
+                )}
               </div>
+          )}
+        </div>
+
+        {/* Toast */}
+        {toast&&(
+            <div style={{...S.toast,...(toast.type==="err"?{background:"#FF6B6B",boxShadow:"0 4px 20px rgba(255,107,107,.3)"}:{})}}>
+              {toast.msg}
             </div>
-
-            <Field label="Project URL">
-              <input placeholder="https://xxxx.supabase.co" value={draft.url} onChange={e=>setDraft(d=>({...d,url:e.target.value}))} style={S.inp}/>
-            </Field>
-            <Field label="Anon Key">
-              <input type="password" placeholder="eyJhbGciOiJIUzI1NiIs..." value={draft.key} onChange={e=>setDraft(d=>({...d,key:e.target.value}))} style={S.inp}/>
-            </Field>
-
-            <div style={{display:"flex",gap:10,marginTop:4}}>
-              <button onClick={testConn} style={{...S.saveBtn,background:"#141414",border:"1px solid #2a2a2a",color:"#4ECDC4",flex:1,marginTop:0}}>Перевірити</button>
-              <button onClick={saveCfg}  style={{...S.saveBtn,flex:1,marginTop:0}}>Зберегти</button>
-            </div>
-
-            {cfg.url&&(
-              <div style={{marginTop:14,padding:"10px 14px",borderRadius:8,background:"#141414",border:"1px solid #1e1e1e",display:"flex",alignItems:"center",gap:8}}>
-                <div style={{width:7,height:7,borderRadius:"50%",background:dotColor,flexShrink:0}}/>
-                <span style={{fontSize:12,color:"#888"}}>{dotLabel}</span>
-                {syncSt==="ok"&&<button onClick={syncDown} style={{marginLeft:"auto",fontSize:11,color:"#4ECDC4",cursor:"pointer"}}>↻ Синх</button>}
-              </div>
-            )}
-            {cfg.url&&(
-              <button onClick={()=>{setCfg({url:"",key:""});setDraft({url:"",key:""});localStorage.removeItem(LS_SB);setSyncSt("idle");showToast("Від'єднано");}}
-                style={{marginTop:12,fontSize:12,color:"#FF6B6B",opacity:.5,cursor:"pointer",padding:4,display:"block"}}>
-                Від'єднати Supabase
-              </button>
-            )}
-          </div>
         )}
       </div>
-
-      {/* Toast */}
-      {toast&&(
-        <div style={{...S.toast,...(toast.type==="err"?{background:"#FF6B6B",boxShadow:"0 4px 20px rgba(255,107,107,.3)"}:{})}}>
-          {toast.msg}
-        </div>
-      )}
-    </div>
   );
 }
 
