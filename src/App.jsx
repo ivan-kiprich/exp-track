@@ -105,18 +105,13 @@ export default function App() {
   const [editingTagId, setEditingTagId] = useState(null);
   const [editingTagVal, setEditingTagVal] = useState("");
 
-  // Supabase client
+  // ── Supabase client ───────────────────────────────────────────────────────────
   const client = useMemo(() => cfg.url&&cfg.key ? makeSupabase(cfg.url,cfg.key) : null, [cfg]);
-
-  // ── Persist ──────────────────────────────────────────────────────────────────
-  useEffect(() => { localStorage.setItem(LS_EXP, JSON.stringify(expenses)); }, [expenses]);
-  useEffect(() => { localStorage.setItem(LS_TAGS, JSON.stringify(customTags)); }, [customTags]);
-  useEffect(() => { if(client) syncDown(); }, [client, syncDown]);
 
   // ── Toast ─────────────────────────────────────────────────────────────────────
   function showToast(msg, type="ok") { setToast({msg,type}); setTimeout(()=>setToast(null),2800); }
 
-  // ── Supabase ──────────────────────────────────────────────────────────────────
+  // ── Supabase sync ─────────────────────────────────────────────────────────────
   const syncDown = useCallback(async () => {
     if(!client) return;
     setSyncSt("syncing");
@@ -127,6 +122,11 @@ export default function App() {
       setSyncSt("ok"); setSyncErr("");
     } catch(e) { setSyncSt("error"); setSyncErr(e.message); }
   }, [client]);
+
+  // ── Persist ──────────────────────────────────────────────────────────────────
+  useEffect(() => { localStorage.setItem(LS_EXP, JSON.stringify(expenses)); }, [expenses]);
+  useEffect(() => { localStorage.setItem(LS_TAGS, JSON.stringify(customTags)); }, [customTags]);
+  useEffect(() => { if(client) syncDown(); }, [client, syncDown]);
 
   // ── Custom tags CRUD ──────────────────────────────────────────────────────────
   async function addCustomTag() {
