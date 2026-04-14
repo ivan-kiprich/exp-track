@@ -4,15 +4,40 @@ import { useState, useMemo, useEffect, useCallback } from "react";
 const PRESET_TAGS = ["🍕 Їжа","🚗 Транспорт","🏠 Житло","💊 Здоров'я","👗 Одяг","🎬 Розваги","📚 Освіта","✈️ Подорожі","💼 Робота","🛒 Продукти"];
 const TAG_COLORS  = {"🍕 Їжа":"#FF6B6B","🚗 Транспорт":"#4ECDC4","🏠 Житло":"#45B7D1","💊 Здоров'я":"#96CEB4","👗 Одяг":"#FFEAA7","🎬 Розваги":"#DDA0DD","📚 Освіта":"#98D8C8","✈️ Подорожі":"#FFB347","💼 Робота":"#87CEEB","🛒 Продукти":"#F0E68C"};
 const CUSTOM_COLORS = ["#C8C8FF","#FFB3C6","#B3FFD1","#FFE0B3","#B3E0FF","#F0B3FF","#FFFBB3","#B3FFF0","#FFD1B3","#D1B3FF"];
-const CURRENCIES  = ["₴","$","€","£"];
-const LS_EXP  = "expenses_v2";
-const LS_SB   = "supabase_cfg";
-const LS_TAGS = "custom_tags_v1";
+const LS_EXP   = "expenses_v2";
+const LS_SB    = "supabase_cfg";
+const LS_TAGS  = "custom_tags_v1";
+const LS_RATES = "usd_rates_cache";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function uid() { return typeof crypto!=="undefined"&&crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)+Date.now(); }
-function emptyForm() { return {amount:"",description:"",tags:[],date:new Date().toISOString().slice(0,10),currency:"₴"}; }
+function emptyForm() { return {amount:"",description:"",tags:[],date:new Date().toISOString().slice(0,10)}; }
 function fmtDate(iso) { return new Date(iso).toLocaleDateString("uk-UA",{day:"2-digit",month:"short",year:"numeric"}); }
+function fmtUSD(n) { return n==null?"—":"$"+n.toFixed(2); }
+
+// ─── PrivatBank exchange rate ─────────────────────────────────────────────────
+// Cache: {[date]: saleRate}  (date = "YYYY-MM-DD")
+function getRateCache() { try { return JSON.parse(localStorage.getItem(LS_RATES))||{}; } catch { return {}; } }
+function setRateCache(cache) { localStorage.setItem(LS_RATES, JSON.stringify(cache)); }
+
+async function fetchUsdRate(isoDate) {
+  // isoDate = "YYYY-MM-DD"
+  const cache = getRateCache();
+  if (cache[isoDate] != null) return cache[isoDate];
+
+  // PrivatBank expects DD.MM.YYYY
+  const [y,m,d] = isoDate.split("-");
+  const pbDate = `${d}.${m}.${y}`;
+  try {
+    const r = await fetch(`https://api.privatbank.ua/p24api/exchange_rates?date=${pbDate}`);
+    if (!r.ok) return null;
+    const data = await r.json();
+    const usd = (data.exchangeRate||[]).find(x=>x.currency==="USD");
+    const rate = usd?.saleRate ?? null;
+    if (rate) { cache[isoDate]=rate; setRateCache(cache); }
+    return rate;
+  } catch { return null; }
+}
 
 function getTagColor(label, customTags=[]) {
   if (TAG_COLORS[label]) return TAG_COLORS[label];
@@ -117,7 +142,7 @@ export default function App() {
     setSyncSt("syncing");
     try {
       const [rows, tagRows] = await Promise.all([client.getAll(), client.getTags()]);
-      setExpenses(rows.map(r=>({id:r.id,amount:r.amount,description:r.description,tags:r.tags||[],date:r.date,currency:r.currency||"₴"})));
+      setExpenses(rows.map(r=>({id:r.id,amount:r.amount,description:r.description,tags:r.tags||[],date:r.date,usdRate:r.usd_rate??r.usdRate??null,amountUsd:r.amount_usd??r.amountUsd??null})));
       setCustomTags(tagRows.map(r=>({id:r.id,label:r.label,color:r.color})));
       setSyncSt("ok"); setSyncErr("");
     } catch(e) { setSyncSt("error"); setSyncErr(e.message); }
@@ -188,7 +213,13 @@ export default function App() {
   async function saveExpense() {
     if (!form.amount||isNaN(form.amount)||Number(form.amount)<=0) { showToast("Введіть коректну суму","err"); return; }
     if (!form.description.trim()) { showToast("Додайте опис","err"); return; }
-    const payload = {...form, amount:Number(form.amount)};
+
+    const amount = Number(form.amount);
+    showToast("Завантажую курс…","ok");
+    const usdRate  = await fetchUsdRate(form.date);   // UAH per 1 USD
+    const amountUsd = usdRate ? +(amount / usdRate).toFixed(2) : null;
+    const payload = {...form, amount, usdRate, amountUsd};
+
     if (editId!==null) {
       setExpenses(p=>p.map(e=>e.id===editId?{...payload,id:editId}:e));
       if(client){setSyncSt("syncing");try{await client.update(editId,payload);setSyncSt("ok");}catch(e){setSyncSt("error");setSyncErr(e.message);}}
@@ -226,8 +257,8 @@ export default function App() {
 
   // ── CSV export ────────────────────────────────────────────────────────────────
   function exportCSV() {
-    const rows=[["Дата","Опис","Сума","Валюта","Теги"]];
-    filtered.forEach(e=>rows.push([e.date,`"${e.description}"`,e.amount,e.currency,e.tags.join(";")]));
+    const rows=[["Дата","Опис","Сума (₴)","Курс USD","Сума (USD)","Теги"]];
+    filtered.forEach(e=>rows.push([e.date,`"${e.description}"`,e.amount,e.usdRate??"",(e.amountUsd??""),e.tags.join(";")]));
     const blob=new Blob(["\uFEFF"+rows.map(r=>r.join(",")).join("\n")],{type:"text/csv;charset=utf-8;"});
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="витрати.csv"; a.click();
     showToast("CSV експортовано ✓");
@@ -242,6 +273,8 @@ export default function App() {
 
   const totalAll      = expenses.reduce((s,e)=>s+e.amount,0);
   const totalFiltered = filtered.reduce((s,e)=>s+e.amount,0);
+  const totalUsd      = expenses.filter(e=>e.amountUsd!=null).reduce((s,e)=>s+(e.amountUsd||0),0);
+  const totalUsdFiltered = filtered.filter(e=>e.amountUsd!=null).reduce((s,e)=>s+(e.amountUsd||0),0);
 
   const byTag = useMemo(()=>{
     const m={}; expenses.forEach(e=>e.tags.forEach(t=>{m[t]=(m[t]||0)+e.amount;}));
@@ -282,7 +315,8 @@ export default function App() {
           </div>
           <div style={{textAlign:"right"}}>
             <div style={S.bigAmt}>{totalAll.toLocaleString("uk-UA")} ₴</div>
-            <div style={{display:"flex",alignItems:"center",gap:5,justifyContent:"flex-end",marginTop:4}}>
+            <div style={{fontSize:11,color:"#555",fontFamily:"'JetBrains Mono',monospace",marginBottom:2}}>{fmtUSD(totalUsd>0?+totalUsd.toFixed(2):null)}</div>
+            <div style={{display:"flex",alignItems:"center",gap:5,justifyContent:"flex-end",marginTop:2}}>
               <div style={{width:6,height:6,borderRadius:"50%",background:dotColor,flexShrink:0,...(syncSt==="syncing"?{animation:"spin 1s linear infinite"}:{})}}/>
               <span style={{fontSize:10,color:"#444",letterSpacing:.5}}>{dotLabel}</span>
               {syncSt==="ok"&&<button onClick={syncDown} style={{fontSize:10,color:"#4ECDC4",cursor:"pointer",marginLeft:2}}>↻</button>}
@@ -318,7 +352,7 @@ export default function App() {
                 {filtered.length===0
                     ? <div style={S.empty}>Витрат не знайдено</div>
                     : <>
-                      <div style={{fontSize:11,color:"#444",letterSpacing:1,marginBottom:12}}>{filtered.length} записів · {totalFiltered.toLocaleString("uk-UA")} ₴</div>
+                      <div style={{fontSize:11,color:"#444",letterSpacing:1,marginBottom:12}}>{filtered.length} записів · {totalFiltered.toLocaleString("uk-UA")} ₴ · {fmtUSD(totalUsdFiltered>0?+totalUsdFiltered.toFixed(2):null)}</div>
                       {filtered.map(e=>(
                           <div key={e.id} className="erow" style={S.row}>
                             <div style={{flex:1,minWidth:0}}>
@@ -329,7 +363,8 @@ export default function App() {
                               </div>
                             </div>
                             <div style={{textAlign:"right",flexShrink:0}}>
-                              <div style={{fontSize:15,fontWeight:700,fontFamily:"'JetBrains Mono',monospace",color:"#E8FF3D",marginBottom:5}}>{e.amount.toLocaleString("uk-UA")} {e.currency}</div>
+                              <div style={{fontSize:15,fontWeight:700,fontFamily:"'JetBrains Mono',monospace",color:"#E8FF3D",marginBottom:2}}>{e.amount.toLocaleString("uk-UA")} ₴</div>
+                              <div style={{fontSize:11,color:"#555",fontFamily:"'JetBrains Mono',monospace",marginBottom:5}}>{fmtUSD(e.amountUsd)}</div>
                               <div style={{display:"flex",gap:4,justifyContent:"flex-end"}}>
                                 <button onClick={()=>{setForm({...e,amount:String(e.amount)});setEditId(e.id);setView("add");}} className="act" style={{fontSize:13,opacity:.5}}>✏️</button>
                                 <button onClick={()=>deleteExpense(e.id)} className="act" style={{fontSize:13,opacity:.5}}>🗑</button>
@@ -347,13 +382,9 @@ export default function App() {
               <div style={{animation:"slideIn .25s ease",maxWidth:520}}>
                 <div style={{fontSize:20,fontWeight:800,letterSpacing:1,marginBottom:24,color:"#E8FF3D"}}>{editId!==null?"Редагування":"Нова витрата"}</div>
 
-                <Field label="Сума">
-                  <div style={{display:"flex",gap:8}}>
-                    <select value={form.currency} onChange={e=>setForm(f=>({...f,currency:e.target.value}))} style={{...S.inp,width:58,color:"#E8FF3D",fontWeight:700,fontFamily:"'JetBrains Mono',monospace",fontSize:16}}>
-                      {CURRENCIES.map(c=><option key={c}>{c}</option>)}
-                    </select>
-                    <input type="number" placeholder="0.00" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} style={{...S.inp,flex:1,color:"#E8FF3D",fontSize:22,fontWeight:700,fontFamily:"'JetBrains Mono',monospace"}}/>
-                  </div>
+                <Field label="Сума (₴)">
+                  <input type="number" placeholder="0.00" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} style={{...S.inp,color:"#E8FF3D",fontSize:22,fontWeight:700,fontFamily:"'JetBrains Mono',monospace"}}/>
+                  <div style={{fontSize:10,color:"#444",marginTop:5,letterSpacing:.3}}>Курс USD · ПриватБанк буде завантажено автоматично для вибраної дати</div>
                 </Field>
 
                 <Field label="Опис">
@@ -415,7 +446,11 @@ export default function App() {
           {view==="report"&&(
               <div style={{animation:"fadeIn .2s"}}>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:26}}>
-                  {[["Всього",totalAll.toLocaleString("uk-UA")+" ₴"],["Записів",expenses.length],["Середня",expenses.length?Math.round(totalAll/expenses.length).toLocaleString("uk-UA")+" ₴":"—"]].map(([l,v])=>(
+                  {[
+                    ["Всього ₴", totalAll.toLocaleString("uk-UA")+" ₴"],
+                    ["Всього USD", fmtUSD(totalUsd>0?+totalUsd.toFixed(2):null)],
+                    ["Середня", expenses.length?Math.round(totalAll/expenses.length).toLocaleString("uk-UA")+" ₴":"—"],
+                  ].map(([l,v])=>(
                       <div key={l} style={{background:"#141414",borderRadius:10,padding:"14px 12px",border:"1px solid #1e1e1e"}}>
                         <div style={{fontSize:10,color:"#444",letterSpacing:2,marginBottom:5,fontWeight:700}}>{l}</div>
                         <div style={{fontSize:17,fontWeight:700,fontFamily:"'JetBrains Mono',monospace",color:"#E8FF3D"}}>{v}</div>
@@ -535,7 +570,8 @@ export default function App() {
                                               description text,
                                               tags text[],
                                               date date,
-                                              currency text default '₴',
+                                              usd_rate numeric,
+                                              amount_usd numeric,
                                               created_at timestamptz default now()
                       );
                     alter table expenses enable row level security;
