@@ -217,17 +217,18 @@ export default function App() {
     const amount = Number(form.amount);
     showToast("Завантажую курс…","ok");
     const usdRate  = await fetchUsdRate(form.date);   // UAH per 1 USD
-    const amountUsd = usdRate ? +(amount / usdRate).toFixed(2) : null;
+    const amountUsd = usdRate ? +(amount * usdRate).toFixed(2) : null;
     const payload = {...form, amount, usdRate, amountUsd};
+    const dbPayload = {amount:payload.amount, description:payload.description, tags:payload.tags, date:payload.date, usd_rate:usdRate, amount_usd:amountUsd};
 
     if (editId!==null) {
       setExpenses(p=>p.map(e=>e.id===editId?{...payload,id:editId}:e));
-      if(client){setSyncSt("syncing");try{await client.update(editId,payload);setSyncSt("ok");}catch(e){setSyncSt("error");setSyncErr(e.message);}}
+      if(client){setSyncSt("syncing");try{await client.update(editId,dbPayload);setSyncSt("ok");}catch(e){setSyncSt("error");setSyncErr(e.message);}}
       showToast("Оновлено ✓"); setEditId(null);
     } else {
       const row={...payload,id:uid()};
       setExpenses(p=>[row,...p]);
-      if(client){setSyncSt("syncing");try{await client.insert(row);setSyncSt("ok");}catch(e){setSyncSt("error");setSyncErr(e.message);}}
+      if(client){setSyncSt("syncing");try{await client.insert({...dbPayload,id:row.id});setSyncSt("ok");}catch(e){setSyncSt("error");setSyncErr(e.message);}}
       showToast("Додано ✓");
     }
     setForm(emptyForm()); setView("list");
