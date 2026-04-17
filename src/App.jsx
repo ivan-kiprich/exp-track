@@ -27,14 +27,15 @@ async function fetchUsdRate(isoDate) {
 
   // PrivatBank expects DD.MM.YYYY
   const [y,m,d] = isoDate.split("-");
-  const pbDate = `${d}.${m}.${y}`;
+  const nbuDate = `${y}${m}${d}`
   try {
-    const r = await fetch(`https://api.privatbank.ua/p24api/exchange_rates?date=${pbDate}`);
+    const r = await fetch (`https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?valcode=USD&date=${nbuDate}&json`)
     if (!r.ok) return null;
     const data = await r.json();
-    const usd = (data.exchangeRate||[]).find(x=>x.currency==="USD");
-    const rate = usd?.saleRate ?? null;
-    if (rate) { cache[isoDate]=rate; setRateCache(cache); }
+    const rate  = data[0]?.rate / 1;
+    if (rate) {
+      cache[isoDate]=rate; setRateCache(cache);
+    }
     return rate;
   } catch { return null; }
 }
@@ -118,7 +119,7 @@ export default function App() {
   const [syncErr, setSyncErr] = useState("");
 
   // UI state
-  const [view, setView]           = useState("list");
+  const [view, setView]           = useState("add");
   const [form, setForm]           = useState(emptyForm());
   const [editId, setEditId]       = useState(null);
   const [newTagInput, setNewTagInput] = useState("");
@@ -217,7 +218,7 @@ export default function App() {
     const amount = Number(form.amount);
     showToast("Завантажую курс…","ok");
     const usdRate  = await fetchUsdRate(form.date);   // UAH per 1 USD
-    const amountUsd = usdRate ? +(amount * usdRate).toFixed(2) : null;
+    const amountUsd = usdRate ? +(amount / usdRate).toFixed(2) : null;
     const payload = {...form, amount, usdRate, amountUsd};
     const dbPayload = {amount:payload.amount, description:payload.description, tags:payload.tags, date:payload.date, usd_rate:usdRate, amount_usd:amountUsd};
 
@@ -327,7 +328,7 @@ export default function App() {
 
         {/* Nav */}
         <div style={S.nav}>
-          {[["list","Витрати"],["add","＋ Додати"],["report","Звіт"],["settings","⚙"]].map(([v,l])=>(
+          {[["add","＋ Додати"],["list","Витрати"],["report","Звіт"],["settings","⚙"]].map(([v,l])=>(
               <button key={v} onClick={()=>goTo(v)} style={{...S.nb,...(view===v?S.nba:{})}}>{l}</button>
           ))}
         </div>
@@ -365,7 +366,7 @@ export default function App() {
                             </div>
                             <div style={{textAlign:"right",flexShrink:0}}>
                               <div style={{fontSize:15,fontWeight:700,fontFamily:"'JetBrains Mono',monospace",color:"#E8FF3D",marginBottom:2}}>{e.amount.toLocaleString("uk-UA")} ₴</div>
-                              <div style={{fontSize:11,color:"#555",fontFamily:"'JetBrains Mono',monospace",marginBottom:5}}>{fmtUSD(e.amountUsd)}</div>
+                              <div style={{fontSize:12,color:"#999",fontFamily:"'JetBrains Mono',monospace",marginBottom:5}}>{fmtUSD(e.amountUsd)}</div>
                               <div style={{display:"flex",gap:4,justifyContent:"flex-end"}}>
                                 <button onClick={()=>{setForm({...e,amount:String(e.amount)});setEditId(e.id);setView("add");}} className="act" style={{fontSize:13,opacity:.5}}>✏️</button>
                                 <button onClick={()=>deleteExpense(e.id)} className="act" style={{fontSize:13,opacity:.5}}>🗑</button>
@@ -651,7 +652,7 @@ const S = {
   logoTxt:{fontSize:16,fontWeight:800,letterSpacing:4,color:"#E8FF3D"},
   bigAmt:{fontSize:20,fontWeight:700,fontFamily:"'JetBrains Mono',monospace",color:"#E8FF3D"},
   nav:{display:"flex",padding:"0 18px",borderBottom:"1px solid #181818",gap:2},
-  nb:{padding:"13px 16px",fontSize:12,fontFamily:"'Syne',sans-serif",fontWeight:600,letterSpacing:1,color:"#444",borderBottom:"2px solid transparent",transition:"all .15s",cursor:"pointer"},
+  nb:{padding:"13px 16px",fontSize:12,fontFamily:"'Syne',sans-serif",fontWeight:600,letterSpacing:1,color:"#888",borderBottom:"2px solid transparent",transition:"all .15s",cursor:"pointer"},
   nba:{color:"#E8FF3D",borderBottomColor:"#E8FF3D"},
   errBar:{background:"#180a0a",borderBottom:"1px solid #3a1010",padding:"8px 22px",fontSize:11,color:"#FF6B6B"},
   content:{flex:1,padding:"22px",maxWidth:720,width:"100%",alignSelf:"center",paddingBottom:60},
